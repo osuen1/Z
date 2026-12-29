@@ -1,0 +1,82 @@
+name: orbita
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8080}}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      STUN_URL: ${STUN_URL:-}
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+    volumes:
+      - storage:/data
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+    depends_on: [app]
+  turn:
+    image: coturn/coturn:4.19.2-r0
+    profiles: [turn]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    environment:
+      TURN_SECRET: ${TURN_SECRET:-}
+    volumes:
+      - ./turn.sh:/turn.sh:ro
+    entrypoint: [/bin/sh, /turn.sh]
+    command:
+      - --log-file=stdout
+      - --unauthorized-ratelimit=enforce
+      - --no-dynamic-ip-list
+      - --no-dynamic-realms
+      - --no-auth-pings
+      - --userdb=/tmp/turn.db
+      - --realm=${TURN_HOST:-localhost}
+      - --external-ip=${TURN_IP:-127.0.0.1}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49260
+      - --use-auth-secret
+      - --total-quota=96
+      - --user-quota=20
+      - --no-tcp-relay
+      - --pidfile=/tmp/turnserver.pid
+      - --no-tls
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+volumes:
+  storage:
+  certificates:

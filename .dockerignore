@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!*.go
+!schema.sql
+!go.mod
+!go.sum
+!web/
+!web/index.html
+!web/package*.json
+!web/tsconfig.json
+!web/src/**
+!web/public/**
+web/node_modules
+web/dist

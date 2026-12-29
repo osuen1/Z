@@ -1,0 +1,11 @@
+.env*
+*.env
+*.env.*
+data/
+backup/
+web/node_modules/
+web/dist/
+/orbita
+*.sqlite*
+.DS_Store
+orbita.tar.gz
